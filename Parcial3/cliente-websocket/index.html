@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Cliente WebSocket</title>
+</head>
+<body>
+  <h1>Cliente WebSocket</h1>
+
+  <input id="mensaje" placeholder="Escribe un mensaje">
+  <button id="enviar">Enviar</button>
+
+  <p id="estado">Conectando...</p>
+  <div id="mensajes"></div>
+
+  <script>
+    // Cambia esta dirección por la que te dé el profe.
+    const socket = new WebSocket('ws://192.168.168.236:8080');
+
+    const estado = document.getElementById('estado');
+    const mensajes = document.getElementById('mensajes');
+
+    socket.addEventListener('open', () => {
+      estado.textContent = 'Conectada al servidor';
+    });
+
+    socket.addEventListener('message', (evento) => {
+      const texto = document.createElement('p');
+      texto.textContent = 'Servidor: ' + evento.data;
+      mensajes.appendChild(texto);
+    });
+
+    socket.addEventListener('error', () => {
+      estado.textContent = 'Error de conexión';
+    });
+
+    socket.addEventListener('close', () => {
+      estado.textContent = 'Conexión cerrada';
+    });
+
+    document.getElementById('enviar').addEventListener('click', () => {
+      if (socket.readyState !== WebSocket.OPEN) {
+        estado.textContent = 'No hay conexión con el servidor';
+        return;
+      }
+
+      const input = document.getElementById('mensaje');
+      socket.send(input.value);
+      input.value = '';
+    });
+  </script>
+</body>
+</html>
