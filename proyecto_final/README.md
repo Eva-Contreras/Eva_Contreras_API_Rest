@@ -262,9 +262,10 @@ guardan en `ssl/`.
 ## Generar documentación JSDoc
 
 JSDoc y el tema Docdash están instalados como dependencias del proyecto. La
-configuración en `jsdoc.json` incluye el código de `src/` y usa Docdash para
-generar las páginas con navegación lateral y búsqueda. Desde esta carpeta,
-genera la documentación HTML con:
+configuración en `jsdoc.json` incluye únicamente `src/middleware/` y usa Docdash
+para generar las páginas con navegación lateral y búsqueda. Los endpoints se
+documentan por separado en Swagger y RapiDoc. Desde esta carpeta, genera la
+documentación HTML con:
 
 ```bash
 npm run doc
