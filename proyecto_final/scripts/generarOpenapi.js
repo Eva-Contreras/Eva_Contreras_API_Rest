@@ -34,7 +34,8 @@ export function generarOpenapi() {
                 }]
         },
         apis: [
-            fileURLToPath(new URL('../src/router/peliculasRouter.js', import.meta.url))
+            fileURLToPath(new URL('../src/router/peliculasRouter.js', import.meta.url)),
+            fileURLToPath(new URL('../src/index.js', import.meta.url))
         ]
     };
 

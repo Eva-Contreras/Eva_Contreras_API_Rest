@@ -8,7 +8,7 @@ import rapidocRouter from './documentation/rapidocRouter.js';
 import openapiRouter from './documentation/openapiRouter.js';
 import { horarioLaboral } from './middleware/horarioLaboral.js';
 import { accesos, morgan } from './middleware/logDeAccesos.js';
-import { guardarMetadata, upload } from './middleware/subirArchivos.js';
+import { guardarArchivo, upload } from './middleware/subirArchivos.js';
 import controlErrores from './middleware/controlErrores.js';
 import { apiKeyMiddleware } from './middleware/apiKeyMiddleware.js';
 import 'dotenv/config';
@@ -56,17 +56,66 @@ app.get('/',(req,res,next) => {
         });
 });
 
-app.post("/subir", apiKeyMiddleware, upload.single("archivo"), (req, res) => {
+/**
+ * @swagger
+ * /subir:
+ *   post:
+ *     tags:
+ *       - Archivos
+ *     summary: Subir un archivo PDF, JPEG o PNG de hasta 5 MiB
+ *     description: Se comprueba la firma del archivo y se asigna un nombre único. En Vercel el almacenamiento es temporal.
+ *     security:
+ *       - ApiKeyAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             required: [archivo]
+ *             properties:
+ *               archivo:
+ *                 type: string
+ *                 format: binary
+ *     responses:
+ *       '200':
+ *         description: Archivo recibido.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 mensaje:
+ *                   type: string
+ *                   example: Archivo recibido
+ *                 nombre:
+ *                   type: string
+ *                   example: 5b5e7d04-cc3e-4e51-987a-b73898d0748f.pdf
+ *       '400':
+ *         description: Falta el archivo o el campo es incorrecto.
+ *       '401':
+ *         $ref: '#/components/responses/NoAutorizado'
+ *       '413':
+ *         description: El archivo excede los 5 MiB.
+ *       '415':
+ *         description: El tipo o la firma del archivo no están permitidos.
+ *       '500':
+ *         $ref: '#/components/responses/ErrorInterno'
+ *       '503':
+ *         $ref: '#/components/responses/FueraDeHorario'
+ */
+app.post("/subir", apiKeyMiddleware, upload.single("archivo"), async (req, res) => {
     if (!req.file) {
         return res.status(400).json({
             mensaje: 'Debes enviar un archivo con el campo "archivo"'
         });
     }
 
-    guardarMetadata(req.file);
+    const nombre = await guardarArchivo(req.file);
 
     res.json({
-        mensaje: `Archivo recibido`
+        mensaje: 'Archivo recibido',
+        nombre
     });
 });
 

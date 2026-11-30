@@ -6,6 +6,12 @@ const peliculaSchema = Joi.object({
     anio: Joi.number().integer().positive().max(2147483647).required()
 }).unknown(false);
 
+/**
+ * Valida y normaliza los datos de una película antes de guardarlos.
+ * @param {Object} req Solicitud HTTP con los datos.
+ * @param {Object} res Respuesta HTTP.
+ * @param {Function} next Continúa si los datos son válidos.
+ */
 export function validarPelicula(req, res, next) {
     const { error, value } = peliculaSchema.validate(req.body, {
         abortEarly: false

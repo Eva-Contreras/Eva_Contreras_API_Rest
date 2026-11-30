@@ -2,7 +2,7 @@
   "version": 2,
   "functions": {
     "api/index.js": {
-      "includeFiles": "{docs/**,openapi.yaml,src/views/**,src/assets/**}"
+      "includeFiles": "{README.md,public/**,docs/**,openapi.yaml,src/index.js,src/router/peliculasRouter.js,src/views/**,src/assets/**}"
     }
   },
   "rewrites": [

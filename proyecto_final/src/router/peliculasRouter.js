@@ -9,6 +9,7 @@ import {
     listarPeliculas
 } from '../services/peliculasService.js';
 
+/** Rutas para consultar y modificar el catálogo de películas. */
 const router = express.Router();
 
 // Helper para formatear la respuesta con HALSON
@@ -19,9 +20,9 @@ const formatearPelicula = (req, pelicula) => ({
 
 // Helper para validar el ID numérico de la URL
 const parsearId = (paramId) => {
-    const id = parseInt(paramId, 10);
-    if (Number.isNaN(id)) {
-        const error = new Error('El id de la película debe ser un número válido');
+    const id = Number(paramId);
+    if (!/^[0-9]+$/.test(paramId) || !Number.isSafeInteger(id) || id < 1 || id > 2147483647) {
+        const error = new Error('El id de la película debe ser un entero positivo válido');
         error.statusCode = 400;
         throw error;
     }
@@ -53,7 +54,11 @@ const parsearId = (paramId) => {
  *       '400':
  *         description: Datos de entrada inválidos.
  *       '401':
- *         description: API key inválida o faltante.
+ *         $ref: '#/components/responses/NoAutorizado'
+ *       '500':
+ *         $ref: '#/components/responses/ErrorInterno'
+ *       '503':
+ *         $ref: '#/components/responses/FueraDeHorario'
  */
 router.post('/', validarPelicula, async (req, res, next) => {
     try {
@@ -100,6 +105,12 @@ router.post('/', validarPelicula, async (req, res, next) => {
  *                 $ref: '#/components/schemas/Pelicula'
  *       '404':
  *         description: No se encontraron películas.
+ *       '401':
+ *         $ref: '#/components/responses/NoAutorizado'
+ *       '500':
+ *         $ref: '#/components/responses/ErrorInterno'
+ *       '503':
+ *         $ref: '#/components/responses/FueraDeHorario'
  */
 router.get('/', async (req, res, next) => {
     try {
@@ -144,6 +155,12 @@ router.get('/', async (req, res, next) => {
  *         description: El ID no es un número válido.
  *       '404':
  *         description: Película no encontrada.
+ *       '401':
+ *         $ref: '#/components/responses/NoAutorizado'
+ *       '500':
+ *         $ref: '#/components/responses/ErrorInterno'
+ *       '503':
+ *         $ref: '#/components/responses/FueraDeHorario'
  */
 router.get('/:id', async (req, res, next) => {
     try {
@@ -194,6 +211,12 @@ router.get('/:id', async (req, res, next) => {
  *         description: ID o datos inválidos.
  *       '404':
  *         description: Película no encontrada.
+ *       '401':
+ *         $ref: '#/components/responses/NoAutorizado'
+ *       '500':
+ *         $ref: '#/components/responses/ErrorInterno'
+ *       '503':
+ *         $ref: '#/components/responses/FueraDeHorario'
  */
 router.put('/:id', validarPelicula, async (req, res, next) => {
     try {
@@ -234,6 +257,12 @@ router.put('/:id', validarPelicula, async (req, res, next) => {
  *         description: El ID no es un número válido.
  *       '404':
  *         description: Película no encontrada.
+ *       '401':
+ *         $ref: '#/components/responses/NoAutorizado'
+ *       '500':
+ *         $ref: '#/components/responses/ErrorInterno'
+ *       '503':
+ *         $ref: '#/components/responses/FueraDeHorario'
  */
 router.delete('/:id', async (req, res, next) => {
     try {
@@ -259,7 +288,34 @@ export default router;
  * tags:
  *   - name: Películas
  *     description: Consulta, creación, actualización y eliminación de películas.
+ *   - name: Archivos
+ *     description: Carga de archivos.
  * components:
+ *   responses:
+ *     NoAutorizado:
+ *       description: API key inválida o faltante.
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/Error'
+ *           example:
+ *             mensaje: API key inválida o faltante
+ *     ErrorInterno:
+ *       description: Error interno del servidor.
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/Error'
+ *           example:
+ *             mensaje: Error interno del servidor
+ *     FueraDeHorario:
+ *       description: Solicitud fuera del horario del servicio.
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/Error'
+ *           example:
+ *             mensaje: No se pueden ejecutar peticiones a esta hora
  *   securitySchemes:
  *     ApiKeyAuth:
  *       type: apiKey
@@ -276,12 +332,18 @@ export default router;
  *       properties:
  *         titulo:
  *           type: string
+ *           minLength: 1
+ *           maxLength: 255
  *           example: Dune
  *         director:
  *           type: string
+ *           minLength: 1
+ *           maxLength: 150
  *           example: Denis Villeneuve
  *         anio:
  *           type: integer
+ *           minimum: 1
+ *           maximum: 2147483647
  *           example: 2021
  *     Pelicula:
  *       allOf:

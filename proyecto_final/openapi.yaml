@@ -15,7 +15,7 @@ info:
 
     las operaciones `GET` y `POST` en `/peliculas/`, y `GET`, `PUT` y `DELETE`\r
 
-    en `/peliculas/{id}`.\r
+    en `/peliculas/{id}`, además de `POST /subir`.\r
 
     \r
 
@@ -36,10 +36,12 @@ info:
 
     \r
 
-    El servidor acepta solicitudes de lunes a sábado, de 06:00 a 19:59, según
-    su\r
+    Las rutas de películas y subida aceptan solicitudes de lunes a sábado, de\r
 
-    hora local. Fuera de ese horario responde con HTTP `503`."
+    06:00 a 19:59, según la hora local del servidor. Fuera de ese horario
+    responden\r
+
+    con HTTP `503`."
 servers:
   - url: https://localhost:3000
     description: Servidor local HTTPS
@@ -67,7 +69,11 @@ paths:
         "400":
           description: Datos de entrada inválidos.
         "401":
-          description: API key inválida o faltante.
+          $ref: "#/components/responses/NoAutorizado"
+        "500":
+          $ref: "#/components/responses/ErrorInterno"
+        "503":
+          $ref: "#/components/responses/FueraDeHorario"
     get:
       tags:
         - Películas
@@ -99,8 +105,14 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Pelicula"
+        "401":
+          $ref: "#/components/responses/NoAutorizado"
         "404":
           description: No se encontraron películas.
+        "500":
+          $ref: "#/components/responses/ErrorInterno"
+        "503":
+          $ref: "#/components/responses/FueraDeHorario"
   /peliculas/{id}:
     get:
       tags:
@@ -123,8 +135,14 @@ paths:
                 $ref: "#/components/schemas/Pelicula"
         "400":
           description: El ID no es un número válido.
+        "401":
+          $ref: "#/components/responses/NoAutorizado"
         "404":
           description: Película no encontrada.
+        "500":
+          $ref: "#/components/responses/ErrorInterno"
+        "503":
+          $ref: "#/components/responses/FueraDeHorario"
     put:
       tags:
         - Películas
@@ -152,8 +170,14 @@ paths:
                 $ref: "#/components/schemas/Pelicula"
         "400":
           description: ID o datos inválidos.
+        "401":
+          $ref: "#/components/responses/NoAutorizado"
         "404":
           description: Película no encontrada.
+        "500":
+          $ref: "#/components/responses/ErrorInterno"
+        "503":
+          $ref: "#/components/responses/FueraDeHorario"
     delete:
       tags:
         - Películas
@@ -171,9 +195,87 @@ paths:
           description: Película eliminada correctamente (sin contenido).
         "400":
           description: El ID no es un número válido.
+        "401":
+          $ref: "#/components/responses/NoAutorizado"
         "404":
           description: Película no encontrada.
+        "500":
+          $ref: "#/components/responses/ErrorInterno"
+        "503":
+          $ref: "#/components/responses/FueraDeHorario"
+  /subir:
+    post:
+      tags:
+        - Archivos
+      summary: Subir un archivo PDF, JPEG o PNG de hasta 5 MiB
+      description: Se comprueba la firma del archivo y se asigna un nombre único. En
+        Vercel el almacenamiento es temporal.
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - archivo
+              properties:
+                archivo:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Archivo recibido.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  mensaje:
+                    type: string
+                    example: Archivo recibido
+                  nombre:
+                    type: string
+                    example: 5b5e7d04-cc3e-4e51-987a-b73898d0748f.pdf
+        "400":
+          description: Falta el archivo o el campo es incorrecto.
+        "401":
+          $ref: "#/components/responses/NoAutorizado"
+        "413":
+          description: El archivo excede los 5 MiB.
+        "415":
+          description: El tipo o la firma del archivo no están permitidos.
+        "500":
+          $ref: "#/components/responses/ErrorInterno"
+        "503":
+          $ref: "#/components/responses/FueraDeHorario"
 components:
+  responses:
+    NoAutorizado:
+      description: API key inválida o faltante.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            mensaje: API key inválida o faltante
+    ErrorInterno:
+      description: Error interno del servidor.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            mensaje: Error interno del servidor
+    FueraDeHorario:
+      description: Solicitud fuera del horario del servicio.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            mensaje: No se pueden ejecutar peticiones a esta hora
   securitySchemes:
     ApiKeyAuth:
       type: apiKey
@@ -190,12 +292,18 @@ components:
       properties:
         titulo:
           type: string
+          minLength: 1
+          maxLength: 255
           example: Dune
         director:
           type: string
+          minLength: 1
+          maxLength: 150
           example: Denis Villeneuve
         anio:
           type: integer
+          minimum: 1
+          maximum: 2147483647
           example: 2021
     Pelicula:
       allOf:
@@ -220,3 +328,5 @@ components:
 tags:
   - name: Películas
     description: Consulta, creación, actualización y eliminación de películas.
+  - name: Archivos
+    description: Carga de archivos.

@@ -1,9 +1,11 @@
 {
   "source": {
-    "include": ["src/middleware/horarioLaboral.js"]
+    "include": ["src"],
+    "includePattern": ".+\\.js$"
   },
   "opts": {
     "destination": "./docs",
+    "recurse": true,
     "template": "node_modules/docdash",
     "readme": "README.md"
   }

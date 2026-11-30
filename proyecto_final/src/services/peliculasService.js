@@ -1,5 +1,10 @@
 import conexion from '../database/conexion.js';
 
+/**
+ * Consulta películas mediante filtros opcionales combinados.
+ * @param {Object} filtros Filtros de título, director y año.
+ * @returns {Promise<Object[]>} Películas encontradas.
+ */
 export async function listarPeliculas({ titulo, director, anio }) {
     const condiciones = [];
     const valores = [];
@@ -31,6 +36,11 @@ export async function listarPeliculas({ titulo, director, anio }) {
     return peliculas;
 }
 
+/**
+ * Busca una película por su identificador.
+ * @param {number} id Identificador de la película.
+ * @returns {Promise<Object|undefined>} Película encontrada, si existe.
+ */
 export async function buscarPelicula(id) {
     const [peliculas] = await conexion.execute(
         'SELECT id, titulo, director, anio FROM peliculas WHERE id = ?',
@@ -39,6 +49,11 @@ export async function buscarPelicula(id) {
     return peliculas[0];
 }
 
+/**
+ * Crea una película y devuelve sus datos con el identificador generado.
+ * @param {Object} datos Título, director y año de la película.
+ * @returns {Promise<Object>} Película creada.
+ */
 export async function crearPelicula({ titulo, director, anio }) {
     const [resultado] = await conexion.execute(
         'INSERT INTO peliculas (titulo, director, anio) VALUES (?, ?, ?)',
@@ -47,6 +62,12 @@ export async function crearPelicula({ titulo, director, anio }) {
     return { id: resultado.insertId, titulo, director, anio };
 }
 
+/**
+ * Actualiza una película existente.
+ * @param {number} id Identificador de la película.
+ * @param {Object} datos Título, director y año de la película.
+ * @returns {Promise<Object|null>} Película actualizada o null si no existe.
+ */
 export async function actualizarPelicula(id, { titulo, director, anio }) {
     const [resultado] = await conexion.execute(
         'UPDATE peliculas SET titulo = ?, director = ?, anio = ? WHERE id = ?',
@@ -55,6 +76,11 @@ export async function actualizarPelicula(id, { titulo, director, anio }) {
     return resultado.affectedRows ? { id, titulo, director, anio } : null;
 }
 
+/**
+ * Elimina una película por ID.
+ * @param {number} id Identificador de la película.
+ * @returns {Promise<boolean>} Si existía la película.
+ */
 export async function eliminarPelicula(id) {
     const [resultado] = await conexion.execute(
         'DELETE FROM peliculas WHERE id = ?',

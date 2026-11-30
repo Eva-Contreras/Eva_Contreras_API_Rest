@@ -152,6 +152,7 @@ test('GET /peliculas comunica errores de la base de datos', async (t) => {
         .set('x-api-key', apiKey);
 
     expect(respuesta).to.have.status(500);
+    expect(respuesta.body.mensaje).to.equal('Error interno del servidor');
 });
 
 test('PUT /peliculas/:id actualiza y devuelve la película', async (t) => {
@@ -232,5 +233,17 @@ test('DELETE /peliculas/:id rechaza un ID inválido', async (t) => {
         .set('x-api-key', apiKey);
 
     expect(respuesta).to.have.status(400);
+    expect(consulta.mock.callCount()).to.equal(0);
+});
+
+test('las operaciones por ID rechazan números parciales y fuera de rango', async (t) => {
+    prepararSolicitud(t);
+    const consulta = t.mock.method(conexion, 'execute', async () => []);
+    for (const id of ['12abc', '0', '-1', '2147483648']) {
+        const respuesta = await request.execute(app)
+            .get(`/peliculas/${id}`)
+            .set('x-api-key', apiKey);
+        expect(respuesta).to.have.status(400);
+    }
     expect(consulta.mock.callCount()).to.equal(0);
 });

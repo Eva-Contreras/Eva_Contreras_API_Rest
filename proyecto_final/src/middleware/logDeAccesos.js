@@ -2,6 +2,7 @@ import morgan from 'morgan';
 import fs from 'fs';
 import { accessLogPath, enVercel } from './logPaths.js';
 
+/** Destino del registro de accesos: consola en Vercel o archivo local. */
 const accesos = enVercel
     ? process.stdout
     : fs.createWriteStream(accessLogPath, { flags: 'a' });

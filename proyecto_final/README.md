@@ -65,20 +65,47 @@ npm start
 ```
 
 En Render o Railway, configura el directorio raíz del servicio como
-`PROYECTO FINAL`, define `NODE_ENV=production` y las variables de MySQL y
+`proyecto_final`, define `NODE_ENV=production` y las variables de MySQL y
 `API_KEY` en el panel. El proveedor asigna `PORT` y termina HTTPS; la aplicación
 escucha HTTP internamente y confía en un proxy inverso. En producción, Swagger
 utiliza el mismo servidor desde el que se abre la documentación. CORS permite
 peticiones desde cualquier origen.
 
+En Vercel, configura `proyecto_final` como directorio raíz y define `API_KEY` y
+las variables de MySQL en el panel del proyecto. Los cambios subidos a la rama
+de producción se despliegan automáticamente si el repositorio está conectado y
+la compilación termina correctamente. Los cambios locales no se despliegan por
+sí solos. El comando de compilación genera JSDoc.
+
 ## Pruebas
 
-Ejecuta las pruebas de las rutas de películas (con Chai-HTTP y la base de
-datos simulada) y del middleware de horario laboral:
+Ejecuta las pruebas automatizadas (incluyen rutas con MySQL simulado, carga de
+archivos, horario y documentación):
 
 ```bash
 npm run test
 ```
+
+### Integración opcional con MySQL real
+
+Para comprobar también las consultas SQL, configura una base de datos de
+prueba separada. El usuario necesita permiso para crear tablas temporales. La
+prueba crea una tabla temporal `peliculas` en su propia conexión; no modifica
+una tabla permanente del mismo nombre. En PowerShell:
+
+```powershell
+$env:TEST_MYSQL = "1"
+$env:TEST_DB_HOST = "localhost"
+$env:TEST_DB_PORT = "3306"
+$env:TEST_DB_USER = "usuario_prueba"
+$env:TEST_DB_PASSWORD = "contraseña_prueba"
+$env:TEST_DB_NAME = "base_prueba"
+node --test test\mysql.integration.test.js
+```
+
+La conexión de esta prueba está pensada para un MySQL local sin TLS. Sin
+`TEST_MYSQL=1` se omite; no usa las variables `DB_*` de la aplicación para
+elegir la base de prueba. No incluyas contraseñas reales en el repositorio.
 
 El servidor estará disponible en `https://localhost:3000` (o en el puerto
 configurado). Como usa un certificado local, el cliente HTTP puede mostrar una
@@ -88,11 +115,11 @@ proporcionada por el proveedor.
 ## Documentación Swagger / OpenAPI
 
 Abre `https://localhost:3000/api-docs` (o usa el puerto configurado) para
-consultar y probar las operaciones de películas desde Swagger UI. La portada
+consultar y probar las operaciones de películas y la subida desde Swagger UI. La portada
 Markdown se toma de esta sección del README. La especificación se genera con
 `swagger-jsdoc` a partir de los comentarios `@swagger` de esas rutas en
-`src/router/peliculasRouter.js`; los demás endpoints siguen disponibles en el
-servidor, pero no aparecen en Swagger.
+`src/router/peliculasRouter.js` y `src/index.js`. La página de bienvenida y la
+consulta de archivos estáticos no aparecen en Swagger.
 
 Como alternativa, abre `https://localhost:3000/api-reference` para consultar la
 misma especificación OpenAPI con **RapiDoc**. En ambas interfaces, la API key
@@ -117,7 +144,7 @@ dependencia `glob` de `swagger-jsdoc`, sin sustituir el generador de OpenAPI.
 
 Consulta, crea, actualiza o elimina películas. Esta documentación presenta
 las operaciones `GET` y `POST` en `/peliculas/`, y `GET`, `PUT` y `DELETE`
-en `/peliculas/{id}`.
+en `/peliculas/{id}`, además de `POST /subir`.
 
 ### Autenticación
 
@@ -127,8 +154,9 @@ La ruta requiere una API key. Pulsa **Authorize** y escribe el valor de
 
 ### Horario del servicio
 
-El servidor acepta solicitudes de lunes a sábado, de 06:00 a 19:59, según su
-hora local. Fuera de ese horario responde con HTTP `503`.
+Las rutas de películas y subida aceptan solicitudes de lunes a sábado, de
+06:00 a 19:59, según la hora local del servidor. Fuera de ese horario responden
+con HTTP `503`.
 
 <!-- swagger-description:end -->
 
@@ -143,9 +171,10 @@ x-api-key: tu_clave_api
 
 ## Rutas
 
-Todas las solicitudes están sujetas al middleware de horario: se aceptan de
-lunes a sábado, de 06:00 a 19:59, según la hora local del servidor. Fuera de ese
-horario, el servidor responde con HTTP `503`.
+Las rutas de películas, subida y bienvenida están sujetas al middleware de
+horario: se aceptan de lunes a sábado, de 06:00 a 19:59, según la hora local
+del servidor. Fuera de ese horario responden con HTTP `503`. La documentación
+y los archivos estáticos se atienden antes del middleware de horario.
 
 | Método | Ruta | Autenticación | Descripción |
 | --- | --- | --- | --- |
@@ -159,7 +188,7 @@ horario, el servidor responde con HTTP `503`.
 | `PUT` | `/peliculas/:id` | Sí | Actualiza una película completa. |
 | `DELETE` | `/peliculas/:id` | Sí | Elimina una película. |
 | `POST` | `/subir` | Sí | Sube un archivo en el campo `archivo`. |
-| `GET` | `/uploads/:nombre` | No | Accede a un archivo guardado. |
+| `GET` | `/uploads/:nombre` | No | Accede a un archivo guardado, excepto en Vercel. |
 
 Para crear o actualizar una película, envía JSON con los tres campos requeridos:
 
@@ -174,21 +203,36 @@ Para crear o actualizar una película, envía JSON con los tres campos requerido
 `titulo` y `director` deben ser cadenas no vacías de hasta 255 y 150 caracteres,
 respectivamente; `anio` debe ser un entero positivo de hasta 2147483647.
 Si la validación falla, la API responde con HTTP `400`.
+El ID debe ser un entero positivo entre 1 y 2147483647; un ID inválido responde
+con HTTP `400`. Cuando no hay películas para el listado o filtros, responde
+con HTTP `404`.
 Al eliminar una película existente, la API responde con HTTP `204` sin contenido.
 
 Para subir un archivo, usa una solicitud `multipart/form-data` con el campo
-`archivo`. Los archivos se guardan en `uploads/` y sus datos se agregan a
-`metadata.json`. Los archivos subidos se sirven públicamente mediante
-`/uploads/:nombre`. En servicios con almacenamiento efímero, tanto los archivos
-como los metadatos pueden perderse al reiniciar o desplegar; para conservarlos
-se necesita almacenamiento persistente.
+`archivo`. Se permiten PDF, JPEG y PNG de hasta 5 MiB (5 × 1024 × 1024 bytes);
+se comprueba el tipo declarado y la firma inicial, no el contenido completo del
+archivo. La API responde `413` si supera el límite y `415` si el tipo o la
+firma no están permitidos. El proveedor puede imponer un límite inferior.
+El nombre generado es único y se devuelve en el campo `nombre`.
+
+Fuera de Vercel, los archivos se guardan en `uploads/`, sus datos se agregan a
+`metadata.json` y se sirven públicamente mediante `/uploads/:nombre`. No subas
+información privada. En Vercel se guardan temporalmente en `/tmp`, **no** se
+sirven mediante `/uploads` y pueden desaparecer entre solicitudes. En otros
+servicios con almacenamiento efímero también pueden perderse al reiniciar o
+desplegar; para conservarlos se necesita almacenamiento persistente.
+
+Los errores de la API contienen un campo `mensaje`. Una API key incorrecta o
+ausente devuelve `401`; los errores internos devuelven `500` sin exponer sus
+detalles al cliente.
 
 ## Datos y registros
 
 - Las películas se almacenan en MySQL y se conservan al reiniciar el proceso.
-- Los accesos se registran en `logs/accesos.log`.
-- Los errores se registran en `logs/errores.log`.
-- Los metadatos de archivos subidos se guardan en `metadata.json`.
+- Fuera de Vercel, los accesos se registran en `logs/accesos.log` y los errores
+  en `logs/errores.log`; en Vercel se envían a los registros del proveedor.
+- Los metadatos se guardan en `metadata.json` o, en Vercel, temporalmente en
+  `/tmp/metadata.json`.
 - Los archivos de `uploads/`, los metadatos y los registros están ignorados por
   Git, pero eliminarlos del seguimiento no los borra del historial ya publicado.
 
@@ -218,14 +262,13 @@ guardan en `ssl/`.
 ## Generar documentación JSDoc
 
 JSDoc y el tema Docdash están instalados como dependencias del proyecto. La
-configuración en `jsdoc.json` documenta únicamente
-`src/middleware/horarioLaboral.js` y usa Docdash para generar las páginas con
-navegación lateral y búsqueda. Desde esta carpeta, genera la documentación HTML
-con:
+configuración en `jsdoc.json` incluye el código de `src/` y usa Docdash para
+generar las páginas con navegación lateral y búsqueda. Desde esta carpeta,
+genera la documentación HTML con:
 
 ```bash
 npm run doc
 ```
 
 Los archivos generados se guardan en `docs/`; abre `docs/index.html` en el
-navegador para consultarlos.
+navegador o visita `/jsdoc/` en el servidor.

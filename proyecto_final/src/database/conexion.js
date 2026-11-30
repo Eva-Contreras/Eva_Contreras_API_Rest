@@ -14,6 +14,7 @@ if (usarSsl && !certificadoCa) {
     console.warn('La conexión MySQL usa TLS sin verificar el certificado; configura DB_SSL_CA para verificarlo.');
 }
 
+/** Pool de conexiones MySQL compartido por los servicios. */
 const conexion = mysql.createPool({
     host: process.env.DB_HOST,
     port: process.env.DB_PORT,

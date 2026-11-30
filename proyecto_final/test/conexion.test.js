@@ -2,9 +2,17 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { randomUUID } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
 const inspeccionarConexion = (variables) => {
-    const env = { ...process.env, DB_HOST: 'prueba.aivencloud.com', ...variables };
+    const env = {
+        ...process.env,
+        DOTENV_CONFIG_PATH: path.join(tmpdir(), `${randomUUID()}.env`),
+        DB_HOST: 'prueba.aivencloud.com',
+        ...variables
+    };
     delete env.DB_SSL_CA;
     if (variables.DB_SSL_CA !== undefined) env.DB_SSL_CA = variables.DB_SSL_CA;
     if (variables.DB_SSL === undefined) delete env.DB_SSL;
